@@ -35,6 +35,8 @@ export interface ConfirmPreview {
   initialFeeBreakdown: string | null;
   /** 月額合計(税抜・全店舗) */
   monthlyFee: number;
+  /** 毎月の請求(定期契約)が自動で作られるか */
+  billsMonthly: boolean;
   taxRate: number;
   /** 紹介特典(初月日割り無料＋2ヶ月無料)の対象か */
   referred: boolean;
@@ -162,15 +164,25 @@ export function ConfirmOrderButton({ preview }: { preview: ConfirmPreview }) {
                   : formatJPY(proration?.amount ?? 0)
               }
             />
-            <Line
-              label={`毎月の請求（口座振替）${preview.storeCount > 1 ? `・${preview.storeCount}店舗` : ""}`}
-              value={`${formatJPY(monthlyWithTax)}（税込）`}
-              strong
-            />
-            {firstRecurringMonth && (
+            {preview.billsMonthly ? (
+              <>
+                <Line
+                  label={`毎月の請求（口座振替）${preview.storeCount > 1 ? `・${preview.storeCount}店舗` : ""}`}
+                  value={`${formatJPY(monthlyWithTax)}（税込）`}
+                  strong
+                />
+                {firstRecurringMonth && (
+                  <p className="text-xs text-muted-foreground">
+                    {firstRecurringMonth.replace("-", "年")}月分から自動で作成されます
+                    {preview.referred ? "（ご紹介特典で2ヶ月分は無料）" : ""}。
+                  </p>
+                )}
+              </>
+            ) : (
               <p className="text-xs text-muted-foreground">
-                {firstRecurringMonth.replace("-", "年")}月分から自動で作成されます
-                {preview.referred ? "（ご紹介特典で2ヶ月分は無料）" : ""}。
+                {preview.monthlyFee > 0
+                  ? `毎月の請求 ${formatJPY(monthlyWithTax)}（税込）は、プラン連携なしの契約のため自動では作られません。確定後に「定期請求」で登録してください。`
+                  : "月額の無い契約のため、毎月の請求は作られません。"}
               </p>
             )}
             {preview.agencyCommission && (

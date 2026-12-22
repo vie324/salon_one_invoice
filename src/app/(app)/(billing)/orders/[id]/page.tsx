@@ -56,7 +56,7 @@ import {
   type OrderStepItem,
   type OrderTrack,
 } from "@/lib/domain/onboarding";
-import { describePriceGroups, initialFeeFromTerms, planDisplayName } from "@/lib/domain/pricing";
+import { billsMonthly, describePriceGroups, initialFeeFromTerms, planDisplayName } from "@/lib/domain/pricing";
 import { loadOrderBook, type OrderRow } from "@/lib/orders/load";
 import { cn, formatDate, formatDateTime, formatJPY, maskAccount, toISODate } from "@/lib/utils";
 import { BillingSetupButton, type BillingSetupContext } from "./billing-setup";
@@ -118,6 +118,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
       initialFeeBreakdown:
         initialCharge.groups && initialCharge.storeCount > 1 ? describePriceGroups(initialCharge.groups) : null,
       monthlyFee: terms.monthlyFee ?? 0,
+      billsMonthly: billsMonthly(terms),
       taxRate: termsPlan?.taxRate ?? 0.1,
       referred: Boolean(customer.referredByCustomerId),
       agencyCommission:

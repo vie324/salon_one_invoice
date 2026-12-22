@@ -8,9 +8,11 @@ import {
 import { computeDueDate, prorateMonthly, subscriptionMonthly } from "@/lib/domain/calculations";
 import { AGENCY_DEAL_TYPES, REFERRAL_FREE_MONTHS, REFERRAL_REWARD_RATE } from "@/lib/domain/constants";
 import {
+  billsMonthly,
   describePriceGroups,
   initialFeeFromTerms,
   initialFeeLines,
+  planFromCustom,
   subscriptionFromTerms,
   type InitialFeeCharge,
 } from "@/lib/domain/pricing";
@@ -207,9 +209,20 @@ export async function confirmOrder(params: {
     initialDetails = built.details;
   };
 
-  if (terms.planId) {
-    const plan = await repo.getPlan(terms.planId);
-    if (!plan) return { ok: false, error: "契約に紐付くプランが見つかりません" };
+  // 金額を直接入力した契約は、その金額のプランをこの契約のために作る(定期契約はプランに紐づくため)。
+  // 使わない印を付けて、プランの一覧・選択肢には出さない
+  const plan = terms.planId
+    ? await repo.getPlan(terms.planId)
+    : terms.customPlan && billsMonthly(terms)
+      ? await repo.createPlan({
+          ...planFromCustom(terms.customPlan),
+          description: `契約書 ${contract.contractNumber} の個別料金`,
+          active: false,
+        })
+      : null;
+  if (terms.planId && !plan) return { ok: false, error: "契約に紐付くプランが見つかりません" };
+
+  if (plan) {
     // 毎月の請求額が契約書の月額合計と一致するよう、店舗数・個別価格を引き継ぐ
     const subPlan = subscriptionFromTerms(terms, plan);
     const sub = await repo.createSubscription({
@@ -248,7 +261,7 @@ export async function confirmOrder(params: {
       }),
     );
   } else if ((terms.initialFee ?? 0) > 0 || (terms.monthlyFee ?? 0) > 0) {
-    // プラン連携なし(カスタム)の契約: 初回請求だけ作る(毎月の請求は定期請求で個別に設定)
+    // 月額の無い契約と、金額の直接入力ができる前に締結したプラン連携なしの契約: 初回請求だけ作る
     addInitial(
       initialInvoiceItems({
         startedOn,
@@ -260,11 +273,13 @@ export async function confirmOrder(params: {
         referred,
       }),
     );
-    details.push("プラン連携なしの契約のため、毎月の請求は「定期請求」で設定してください");
+    if ((terms.monthlyFee ?? 0) > 0) {
+      details.push("プラン連携なしの契約のため、毎月の請求は「定期請求」で設定してください");
+    }
   } else {
     return {
       ok: false,
-      error: "プランまたは初期費用が設定されていないため、受注を確定できません。契約内容を確認してください。",
+      error: "プランまたは金額が設定されていないため、受注を確定できません。契約内容を確認してください。",
     };
   }
 

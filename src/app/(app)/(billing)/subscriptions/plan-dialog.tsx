@@ -9,11 +9,12 @@ import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Label, Select } from "@/components/ui/input";
 import { normalizeStoreTiers, priceGroupsTotal, storePriceGroups } from "@/lib/domain/calculations";
 import { TAX_RATE_OPTIONS } from "@/lib/domain/constants";
-import { describePriceGroups } from "@/lib/domain/pricing";
+import { describePriceGroups, normalizeOverride } from "@/lib/domain/pricing";
 import type { Plan, PlanOption, PlanTerm, StoreTier } from "@/lib/domain/types";
 import { formatJPY, genId } from "@/lib/utils";
 
-type OptionRow = { key: string; name: string; monthly: number };
+/** 金額の null = 空欄(0円として保存する) */
+type OptionRow = { key: string; name: string; monthly: number | null };
 /** 店舗数による割引の1段(入力中)。金額の空欄 = その項目は前の段(無ければ通常)の金額のまま */
 type TierRow = { key: string; fromStore: string; initialFee: string; monthly: string };
 
@@ -65,8 +66,9 @@ export function PlanFormDialog({
 
   const [name, setName] = React.useState(plan?.name ?? "");
   const [term, setTerm] = React.useState<PlanTerm>(plan?.term ?? "monthly");
-  const [amount, setAmount] = React.useState(plan?.amount ?? 30000);
-  const [initialFee, setInitialFee] = React.useState(plan?.initialFee ?? 200000);
+  // 新規プランの金額は空欄から入力する(見本の金額のまま作ってしまわないように)
+  const [amount, setAmount] = React.useState<number | null>(plan?.amount ?? null);
+  const [initialFee, setInitialFee] = React.useState<number | null>(plan?.initialFee ?? null);
   const [taxRate, setTaxRate] = React.useState(plan?.taxRate ?? 0.1);
   const [billingDay, setBillingDay] = React.useState(plan?.billingDay ?? 27);
   const [options, setOptions] = React.useState<OptionRow[]>(
@@ -79,8 +81,8 @@ export function PlanFormDialog({
     if (!open) return;
     setName(plan?.name ?? "");
     setTerm(plan?.term ?? "monthly");
-    setAmount(plan?.amount ?? 30000);
-    setInitialFee(plan?.initialFee ?? 200000);
+    setAmount(plan?.amount ?? null);
+    setInitialFee(plan?.initialFee ?? null);
     setTaxRate(plan?.taxRate ?? 0.1);
     setBillingDay(plan?.billingDay ?? 27);
     setOptions(plan?.options.map((o) => ({ ...o })) ?? []);
@@ -90,7 +92,7 @@ export function PlanFormDialog({
   }, [open]);
 
   const addOption = () =>
-    setOptions((o) => [...o, { key: genId("opt"), name: "", monthly: 0 }]);
+    setOptions((o) => [...o, { key: genId("opt"), name: "", monthly: null }]);
   const updateOption = (i: number, patch: Partial<OptionRow>) =>
     setOptions((o) => o.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
   const removeOption = (i: number) => setOptions((o) => o.filter((_, idx) => idx !== i));
@@ -113,15 +115,16 @@ export function PlanFormDialog({
     })),
   );
   const previewStores = Math.max(3, ...previewTiers.map((t) => t.fromStore));
-  const previewInitial = storePriceGroups(initialFee, previewTiers, "initialFee", previewStores);
-  const previewMonthly = storePriceGroups(amount, previewTiers, "monthly", previewStores);
+  const previewInitial = storePriceGroups(initialFee ?? 0, previewTiers, "initialFee", previewStores);
+  const previewMonthly = storePriceGroups(amount ?? 0, previewTiers, "monthly", previewStores);
 
   const submit = () => {
     setError(null);
     if (!name.trim()) return setError("プラン名を入力してください。");
+    if (amount == null) return setError("基本料金（月額）を入力してください。");
     const cleanOptions: PlanOption[] = options
       .filter((o) => o.name.trim())
-      .map((o) => ({ key: o.key || genId("opt"), name: o.name.trim(), monthly: o.monthly }));
+      .map((o) => ({ key: o.key || genId("opt"), name: o.name.trim(), monthly: o.monthly ?? 0 }));
 
     const parsed = parseTierRows(tierRows);
     if ("error" in parsed) return setError(parsed.error);
@@ -132,7 +135,7 @@ export function PlanFormDialog({
       amount,
       taxRate,
       billingDay,
-      initialFee,
+      initialFee: initialFee ?? 0,
       term,
       options: cleanOptions,
       storeTiers: parsed.tiers,
@@ -177,11 +180,23 @@ export function PlanFormDialog({
           </Field>
         </div>
         <div className="grid grid-cols-2 gap-4">
-          <Field label="初期費用（税抜・1店舗あたり）">
-            <Input type="number" value={initialFee} onChange={(e) => setInitialFee(Number(e.target.value))} />
+          <Field label="初期費用（税抜・1店舗あたり）" hint="空欄なら0円">
+            <Input
+              type="number"
+              min={0}
+              value={initialFee ?? ""}
+              onChange={(e) => setInitialFee(normalizeOverride(e.target.value))}
+              placeholder="例）200000"
+            />
           </Field>
           <Field label="基本料金 月額（税抜）">
-            <Input type="number" value={amount} onChange={(e) => setAmount(Number(e.target.value))} />
+            <Input
+              type="number"
+              min={0}
+              value={amount ?? ""}
+              onChange={(e) => setAmount(normalizeOverride(e.target.value))}
+              placeholder="例）25000"
+            />
           </Field>
         </div>
 
@@ -210,8 +225,10 @@ export function PlanFormDialog({
                   <div className="relative w-32">
                     <Input
                       type="number"
-                      value={o.monthly}
-                      onChange={(e) => updateOption(i, { monthly: Number(e.target.value) })}
+                      min={0}
+                      value={o.monthly ?? ""}
+                      onChange={(e) => updateOption(i, { monthly: normalizeOverride(e.target.value) })}
+                      placeholder="0"
                       className="pr-8"
                     />
                     <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
@@ -315,7 +332,7 @@ export function PlanFormDialog({
         <div className="rounded-md bg-secondary px-3 py-2 text-xs text-secondary-foreground">
           フル導入時（基本＋全オプション）:{" "}
           <strong className="tabular">
-            {formatJPY(amount + options.reduce((s, o) => s + (o.monthly || 0), 0))}
+            {formatJPY((amount ?? 0) + options.reduce((s, o) => s + (o.monthly ?? 0), 0))}
           </strong>
           （税抜）/ 月
         </div>
