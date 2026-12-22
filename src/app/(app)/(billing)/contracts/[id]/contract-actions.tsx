@@ -37,9 +37,10 @@ export function ContractActions({
   signerEmail,
   signToken,
   accessCode,
-  hasPlan,
+  billsMonthly,
   hasInitialFee,
   billingLinked,
+  hasSubscription,
   defaultSignerName,
   defaultStartDate,
   emailReady,
@@ -51,9 +52,11 @@ export function ContractActions({
   signerEmail: string;
   signToken: string | null;
   accessCode: string | null;
-  hasPlan: boolean;
+  billsMonthly: boolean;
   hasInitialFee: boolean;
   billingLinked: boolean;
+  /** このお客様にもう毎月の請求(定期契約)がある */
+  hasSubscription: boolean;
   defaultSignerName: string;
   defaultStartDate: string | null;
   /** メールの実送信が設定済みか。未設定ならリンク発行を既定にする。 */
@@ -142,7 +145,7 @@ export function ContractActions({
         </>
       )}
 
-      {isSigned && !billingLinked && (hasPlan || hasInitialFee) && (
+      {isSigned && !billingLinked && (billsMonthly || hasInitialFee) && (
         <Button className="w-full" disabled={pending} onClick={() => setBillingOpen(true)}>
           <Rocket className="h-4 w-4" />
           受注を確定（請求を開始）
@@ -258,8 +261,9 @@ export function ContractActions({
       <BillingDialog
         open={billingOpen}
         onClose={() => setBillingOpen(false)}
-        hasPlan={hasPlan}
+        billsMonthly={billsMonthly}
         hasInitialFee={hasInitialFee}
+        hasSubscription={hasSubscription}
         defaultStartDate={defaultStartDate}
         pending={pending}
         onSubmit={(startedOn) =>
@@ -540,16 +544,18 @@ function CancelDialog({
 function BillingDialog({
   open,
   onClose,
-  hasPlan,
+  billsMonthly,
   hasInitialFee,
+  hasSubscription,
   defaultStartDate,
   onSubmit,
   pending,
 }: {
   open: boolean;
   onClose: () => void;
-  hasPlan: boolean;
+  billsMonthly: boolean;
   hasInitialFee: boolean;
+  hasSubscription: boolean;
   defaultStartDate: string | null;
   onSubmit: (startedOn: string) => void;
   pending: boolean;
@@ -564,10 +570,10 @@ function BillingDialog({
     >
       <div className="space-y-4">
         <ul className="list-inside list-disc rounded-md bg-muted/60 p-3 text-sm text-muted-foreground">
-          {hasPlan && (
+          {billsMonthly && (
             <li>定期契約を作成し、翌月分から毎月の請求書を自動生成します（店舗数・個別価格も契約書どおり）</li>
           )}
-          {(hasPlan || hasInitialFee) && (
+          {(billsMonthly || hasInitialFee) && (
             <li>
               初期費用＋初月日割り(利用開始日〜月末)の請求書(銀行振込)を作成します
               (請求書の画面で初回請求書を作成済みなら、新しく作らずそれを使います)
@@ -576,6 +582,12 @@ function BillingDialog({
           <li>支払方法を口座振替(NSS)に設定します(翌月以降は引き落とし)</li>
           <li>代理店経由・紹介の顧客は、代理店報酬・紹介特典をここで確定します</li>
         </ul>
+        {hasSubscription && (
+          <p className="rounded-md border border-warning/50 bg-warning/10 px-3 py-2 text-sm">
+            このお客様には、すでに毎月の請求（定期契約）があります。確定すると
+            <strong>もう1件追加され、二重の請求になることがあります</strong>。契約の切り替えなら、前の定期契約を「定期請求」で解約してください。
+          </p>
+        )}
         <Field label="利用開始日">
           <Input type="date" value={startedOn} onChange={(e) => setStartedOn(e.target.value)} />
         </Field>

@@ -55,9 +55,9 @@ export async function updateSubscriptionAction(id: string, input: SubscriptionUp
 export async function createPlanAction(input: PlanInput) {
   try {
     const repo = await getServiceRepository();
-    await repo.createPlan(input);
+    const plan = await repo.createPlan(input);
     revalidatePath("/subscriptions");
-    return { ok: true as const };
+    return { ok: true as const, plan };
   } catch (e) {
     return { ok: false as const, error: (e as Error).message };
   }

@@ -39,6 +39,7 @@ import {
   mergeChecklist,
   normalizeStage,
 } from "@/lib/domain/onboarding";
+import { needsStandardPlan, STANDARD_PLAN } from "@/lib/domain/standard-plan";
 import type {
   Activity,
   Agency,
@@ -1128,7 +1129,35 @@ export class SupabaseRepository implements Repository {
   async listPlans(): Promise<Plan[]> {
     const { data, error } = await this.db.from("plans").select("*").order("amount");
     if (error) throw error;
-    return (data ?? []).map(mapPlan);
+    const plans = (data ?? []).map(mapPlan);
+    return needsStandardPlan(plans) ? this.addStandardPlan(plans) : plans;
+  }
+
+  /**
+   * 運用中の DB に「スタンダード」を1件だけ足して、一覧を読み直す
+   * (契約書の既定テンプレートと同じく初回アクセス時に自動投入。id が重なる投入は無視される)。
+   * 足せなくても、今あるプランの一覧はそのまま出す。
+   */
+  private async addStandardPlan(plans: Plan[]): Promise<Plan[]> {
+    const { error } = await this.db.from("plans").upsert(
+      {
+        id: STANDARD_PLAN.id,
+        name: STANDARD_PLAN.name,
+        description: STANDARD_PLAN.description,
+        amount: STANDARD_PLAN.amount,
+        tax_rate: STANDARD_PLAN.taxRate,
+        billing_cycle: STANDARD_PLAN.billingCycle,
+        billing_day: STANDARD_PLAN.billingDay,
+        active: STANDARD_PLAN.active,
+        initial_fee: STANDARD_PLAN.initialFee,
+        term: STANDARD_PLAN.term,
+        options: STANDARD_PLAN.options,
+      },
+      { onConflict: "id", ignoreDuplicates: true },
+    );
+    if (error) return plans;
+    const { data } = await this.db.from("plans").select("*").order("amount");
+    return data ? data.map(mapPlan) : plans;
   }
 
   async getPlan(id: string): Promise<Plan | null> {

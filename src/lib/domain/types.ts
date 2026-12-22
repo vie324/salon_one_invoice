@@ -468,10 +468,27 @@ export interface ContractParty {
 }
 
 /**
+ * 契約書の作成画面で直接入力した料金(登録済みの料金プランを使わない契約)。金額は税抜・1店舗あたり。
+ * 毎月の請求は料金プランに紐づくので、受注確定のときにこの内容のプランを(選択肢には出さずに)作る。
+ */
+export interface CustomPlan {
+  /** 契約書・請求書に載る名前。空欄なら「個別プラン」 */
+  name: string;
+  term: PlanTerm;
+  /** 初期費用。null = 空欄(初期費用なし) */
+  initialFee: number | null;
+  /** 月額 基本料金。null = 空欄(合計だけを決めた契約・月額なし) */
+  amount: number | null;
+  /** この契約に付けるオプション(すべて契約に含む)。monthly の null = 入力前(保存するときに確かめる) */
+  options: (Omit<PlanOption, "monthly"> & { monthly: number | null })[];
+}
+
+/**
  * 申込内容(構造化)。検索(電帳法の取引金額・取引先・年月日)と
  * 締結後の請求連携(定期契約・初期費用請求の自動作成)に使う。
  */
 export interface ContractTerms {
+  /** 登録済みの料金プラン。null = 金額を直接入力した契約(customPlan) */
   planId: string | null;
   planName: string; // スナップショット(プラン削除後も表示可能に)
   optionKeys: string[];
@@ -496,6 +513,11 @@ export interface ContractTerms {
    * 受注確定で作る定期契約の priceOverride にそのまま引き継ぐ。
    */
   priceOverride?: number | null;
+  /**
+   * 直接入力した料金。null/未設定 = 登録済みの料金プランを使う契約、または金額を入れていない契約
+   * (この項目ができる前に締結したプラン連携なしの契約も未設定。毎月の請求は自動では作らない)。
+   */
+  customPlan?: CustomPlan | null;
   /** 契約開始日(予定) */
   startDate: string | null;
   notes: string;

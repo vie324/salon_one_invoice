@@ -15,6 +15,7 @@ import type {
   ContractFeeRow,
   ContractFeeTable,
   ContractTerms,
+  CustomPlan,
   Plan,
   PlanOption,
   StorePriceGroup,
@@ -296,6 +297,62 @@ export function termsFromSelection(sel: OrderSelection, startDate: string | null
   };
 }
 
+/* ---------------------------------------------------------------------------
+ * 契約書の作成画面で金額を直接入力した契約(登録済みの料金プランを使わない)
+ * ------------------------------------------------------------------------- */
+
+/** 何も入力していない状態 */
+export const EMPTY_CUSTOM_PLAN: CustomPlan = {
+  name: "",
+  term: "monthly",
+  initialFee: null,
+  amount: null,
+  options: [],
+};
+
+/** 直接入力した料金を、登録済みの料金プランと同じ形にする(計算・プランの登録・定期契約の作成に使う) */
+export function planFromCustom(custom: CustomPlan): Plan {
+  return {
+    id: "",
+    name: custom.name.trim() || "個別プラン",
+    description: "",
+    amount: custom.amount ?? 0,
+    taxRate: 0.1,
+    billingCycle: "monthly",
+    billingDay: 27,
+    active: false,
+    initialFee: custom.initialFee ?? 0,
+    term: custom.term,
+    options: custom.options.map((o) => ({ key: o.key, name: o.name.trim(), monthly: o.monthly ?? 0 })),
+    storeTiers: [],
+  };
+}
+
+/** 直接入力した料金から契約書の申込条件を作る(1店舗あたりの金額 × 店舗数)。空欄の金額は null のまま */
+export function termsFromCustom(
+  custom: CustomPlan,
+  storeCount: number,
+  startDate: string | null,
+): ContractTerms {
+  const plan = planFromCustom(custom);
+  const optionKeys = plan.options.map((o) => o.key);
+  const terms = termsFromSelection({ plan, optionKeys, storeCount }, startDate);
+  const noMonthly = custom.amount == null && optionKeys.length === 0;
+  return {
+    ...terms,
+    planId: null,
+    initialFee: custom.initialFee == null ? null : terms.initialFee,
+    initialFeeGroups: custom.initialFee == null ? null : terms.initialFeeGroups,
+    monthlyFee: noMonthly ? null : terms.monthlyFee,
+    customPlan: custom,
+  };
+}
+
+/** 受注確定で毎月の請求(定期契約)が自動で作られる契約か */
+export function billsMonthly(terms: Pick<ContractTerms, "planId" | "customPlan" | "monthlyFee">): boolean {
+  return Boolean(terms.planId) || (terms.customPlan != null && (terms.monthlyFee ?? 0) > 0);
+}
+
 /** 料金表の行(1店舗あたりの金額)。割引で段に分かれるときは段ごとの行にする */
 function priceRows(label: string, groups: StorePriceGroup[], suffix: string, note?: string): ContractFeeRow[] {
   if (groups.length === 1) {
@@ -313,26 +370,131 @@ function priceRows(label: string, groups: StorePriceGroup[], suffix: string, not
   });
 }
 
+/** 料金表に載せる金額(税抜)。契約書の作成画面では、金額の説明にも使う */
+export interface ContractPrices {
+  planName: string;
+  storeCount: number;
+  /** 初期費用。groups が無ければ全店舗の合計だけを載せる。null = 載せない(空欄) */
+  initial: { total: number; groups: StorePriceGroup[] | null; custom: boolean } | null;
+  /**
+   * 月額。groups は基本料金(1店舗あたり)の内訳。1店舗あたりに分けられない合計だけの契約は null
+   * (合計にオプションを含む)。null = 載せない(空欄)
+   */
+  monthly: { total: number; groups: StorePriceGroup[] | null; options: PlanOption[]; custom: boolean } | null;
+}
+
+/** 契約書の料金表(別表)。申込・契約URLと契約書の作成画面で同じ書き方にする */
+function feeTablesFromPrices(p: ContractPrices): ContractFeeTable[] {
+  const { initial, monthly, storeCount } = p;
+  const stores = storeCount > 1 ? `${storeCount}店舗分` : "";
+  const rows: ContractFeeRow[] = [];
+  if (initial?.groups) {
+    rows.push(...priceRows("初期構築費用", initial.groups, "1店舗あたり", initial.custom ? "個別価格" : undefined));
+  } else if (initial) {
+    rows.push({ item: "初期構築費用", amount: `${formatNumber(initial.total)}円（${stores}）` });
+  }
+  if (monthly?.groups) {
+    rows.push(
+      ...priceRows("月額利用料", monthly.groups, "1店舗あたり", monthly.custom ? "個別価格" : undefined),
+      ...monthly.options.map((o) => ({
+        item: `オプション: ${o.name}`,
+        amount: `${formatNumber(o.monthly)}円（月額・1店舗あたり）`,
+      })),
+    );
+  } else if (monthly) {
+    const scope = [stores, monthly.options.length > 0 ? "オプション込み" : ""].filter(Boolean).join("・");
+    rows.push(
+      { item: "月額利用料", amount: `${formatNumber(monthly.total)}円（${scope}）` },
+      ...monthly.options.map((o) => ({ item: `オプション: ${o.name}`, amount: "月額利用料に含む" })),
+    );
+  }
+  rows.push({ item: "契約店舗数", amount: `${storeCount}店舗` });
+  if (initial?.groups && storeCount > 1) {
+    rows.push({ item: "初期費用合計（税別）", amount: `${formatNumber(initial.total)}円` });
+  }
+  if (monthly) rows.push({ item: "月額合計（税別）", amount: `${formatNumber(monthly.total)}円` });
+  return [{ title: `■ お申込みプラン: ${p.planName}・税別`, rows }];
+}
+
 /** 申込の内容から契約書の料金表(別表)を作る。お客様がフォームで見た金額と同じになる。 */
 export function feeTablesFromSelection(sel: OrderSelection): ContractFeeTable[] {
   const q = computeOrderQuote(sel);
+  return feeTablesFromPrices({
+    planName: q.planName,
+    storeCount: q.storeCount,
+    initial: { total: q.initialFee, groups: q.initialFeeGroups, custom: q.initialFeeOverridden },
+    monthly: { total: q.monthlyTotal, groups: q.baseGroups, options: q.options, custom: q.monthlyOverridden },
+  });
+}
+
+/**
+ * 契約の申込条件から、料金表に載せる金額を決める。初期費用は initialFeeFromTerms、月額は
+ * subscriptionFromTerms と同じ読み方なので、手で決めた金額でも料金表と実際の請求額が食い違わない。
+ * plan は terms のプラン(金額を直接入力した契約は planFromCustom)。
+ */
+export function contractPrices(plan: Plan, terms: ContractTerms): ContractPrices {
+  const typed = !terms.planId;
+  const storeCount = normalizeStoreCount(terms.storeCount);
+  const charge = initialFeeFromTerms(terms, plan);
+  const initialGroups = charge.groups ?? (storeCount === 1 ? flatPriceGroups(charge.amount, 1) : null);
+  const options = selectedOptions(plan, terms.optionKeys);
+  const sub = subscriptionFromTerms(terms, plan);
+  const perStore = sub.storeCount === storeCount && sub.optionKeys.length === options.length;
+  return {
+    planName: planDisplayName(plan),
+    storeCount,
+    // 直接入力の空欄は「決めていない」。プランの空欄は「プランどおり」
+    initial:
+      typed && terms.initialFee == null
+        ? null
+        : {
+            total: charge.amount,
+            groups: initialGroups,
+            custom: !typed && initialGroups?.length === 1 && initialGroups[0].unitPrice !== plan.initialFee,
+          },
+    monthly:
+      typed && terms.monthlyFee == null
+        ? null
+        : {
+            total:
+              terms.monthlyFee ??
+              subscriptionMonthly(plan, sub.optionKeys, sub.priceOverride, sub.storeCount, sub.storeTiers),
+            groups: !perStore
+              ? null
+              : sub.priceOverride != null
+                ? flatPriceGroups(sub.priceOverride, storeCount)
+                : storePriceGroups(plan.amount, sub.storeTiers, "monthly", storeCount),
+            options,
+            custom: !typed && sub.priceOverride != null && sub.priceOverride !== plan.amount,
+          },
+  };
+}
+
+/** 契約の申込条件から契約書の料金表(別表)を作る(契約書の作成画面) */
+export function feeTablesFromTerms(plan: Plan, terms: ContractTerms): ContractFeeTable[] {
+  return feeTablesFromPrices(contractPrices(plan, terms));
+}
+
+/**
+ * 決めた金額(初期費用・月額。1店舗あたり、無ければ合計。オプションも)のうち、料金表に書かれていないもの。
+ * 契約書に印刷されるのは料金表なので、テンプレートの料金表のままになっていることに気づけるようにする。
+ */
+export function pricesMissingFromTables(prices: ContractPrices, tables: ContractFeeTable[]): string[] {
+  const written = tables
+    .flatMap((t) => t.rows.map((r) => r.amount.normalize("NFKC").replace(/,/g, "")))
+    .join("\n");
+  const missing = (label: string, amounts: number[]) =>
+    amounts
+      .filter((n) => n > 0 && !new RegExp(`(^|[^0-9])${n}(?![0-9])`).test(written))
+      .map((n) => `${label} ${formatNumber(n)}円`);
+  const amountsOf = (part: ContractPrices["initial"]) =>
+    !part ? [] : part.groups ? part.groups.map((g) => g.unitPrice) : [part.total];
+  // 合計だけを決めた契約では、オプションは月額の合計に含まれる
+  const options = prices.monthly?.groups ? prices.monthly.options : [];
   return [
-    {
-      title: `■ お申込みプラン: ${q.planName}・税別`,
-      rows: [
-        ...priceRows("初期構築費用", q.initialFeeGroups, "1店舗あたり", q.initialFeeOverridden ? "個別価格" : undefined),
-        ...priceRows("月額利用料", q.baseGroups, "1店舗あたり", q.monthlyOverridden ? "個別価格" : undefined),
-        ...q.options.map((o) => ({
-          item: `オプション: ${o.name}`,
-          amount: `${formatNumber(o.monthly)}円（月額・1店舗あたり）`,
-        })),
-        { item: "契約店舗数", amount: `${q.storeCount}店舗` },
-        ...(q.storeCount > 1
-          ? [{ item: "初期費用合計（税別）", amount: `${formatNumber(q.initialFee)}円` }]
-          : []),
-        { item: "月額合計（税別）", amount: `${formatNumber(q.monthlyTotal)}円` },
-      ],
-    },
+    ...missing("初期費用", amountsOf(prices.initial)),
+    ...missing("月額", amountsOf(prices.monthly)),
+    ...options.flatMap((o) => missing(`オプション「${o.name}」`, [o.monthly])),
   ];
 }
 

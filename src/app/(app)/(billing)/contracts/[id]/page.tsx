@@ -18,7 +18,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getServiceRepository } from "@/lib/data";
 import { getEmailStatus } from "@/lib/email";
 import { contractEventLabels } from "@/lib/domain/constants";
-import { describePriceGroups, describeStoreTiers, initialFeeCharge } from "@/lib/domain/pricing";
+import { billsMonthly, describePriceGroups, describeStoreTiers, initialFeeCharge } from "@/lib/domain/pricing";
 import type { ContractEventType } from "@/lib/domain/types";
 import { formatDateTime, formatJPY } from "@/lib/utils";
 import { ContractActions } from "./contract-actions";
@@ -56,6 +56,15 @@ export default async function ContractDetailPage({
       : initialFeeCharge(contract.terms.initialFee, contract.terms.initialFeeGroups ?? null, contract.terms.storeCount);
   // 契約書に写した店舗数による割引(締結した時点のもの。あとでプランを変えてもこの契約は変わらない)
   const storeTierNotes = describeStoreTiers(contract.terms.storeTiers);
+  const billingLinked = !!contract.linkedSubscriptionId || !!contract.linkedInvoiceId;
+  // 受注確定で毎月の請求を作る契約なら、お客様にもう毎月の請求があるか(二重の請求に気づけるように)
+  const hasSubscription =
+    contract.status === "signed" &&
+    !billingLinked &&
+    billsMonthly(contract.terms) &&
+    (await repo.listSubscriptions()).some(
+      (s) => s.customerId === contract.customerId && s.status !== "canceled",
+    );
 
   return (
     <div>
@@ -101,9 +110,10 @@ export default async function ContractDetailPage({
                 emailReady={getEmailStatus().mode === "send"}
                 signToken={contract.signToken}
                 accessCode={contract.accessCode}
-                hasPlan={!!contract.terms.planId}
+                billsMonthly={billsMonthly(contract.terms)}
                 hasInitialFee={(contract.terms.initialFee ?? 0) > 0}
-                billingLinked={!!contract.linkedSubscriptionId || !!contract.linkedInvoiceId}
+                billingLinked={billingLinked}
+                hasSubscription={hasSubscription}
                 defaultSignerName={contract.customerParty.representative}
                 defaultStartDate={contract.terms.startDate}
               />

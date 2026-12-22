@@ -41,7 +41,7 @@ export default async function NewInvoicePage({
       <PageHeader title="請求書の作成" description="明細を入力し、下書き保存または送付します。" />
       <InvoiceForm
         customers={customers}
-        plans={plans}
+        plans={plans.filter((p) => p.active)}
         defaultTaxRate={org.defaultTaxRate}
         defaultCustomerId={customer}
         defaultType={defaultType}

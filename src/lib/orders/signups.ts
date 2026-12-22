@@ -15,7 +15,7 @@ import {
   marketingStatusTone,
 } from "@/lib/domain/marketing";
 import { onboardingStageTone } from "@/lib/domain/onboarding";
-import { flatPriceGroups, initialFeeCharge, planDisplayName } from "@/lib/domain/pricing";
+import { flatPriceGroups, initialFeeCharge, planDisplayName, planFromCustom } from "@/lib/domain/pricing";
 import type {
   Agency,
   Application,
@@ -190,7 +190,15 @@ function systemRow(
 
   const terms = latestSigned?.terms ?? null;
   const sub = pickSubscription(row.subscriptions);
-  const plan = sub ? plans.get(sub.planId) : terms?.planId ? plans.get(terms.planId) : undefined;
+  // 金額を直接入力した契約は、受注確定でその金額のプランができるまで、契約書に入力した料金を使う
+  const typed = terms?.planId ? null : (terms?.customPlan ?? null);
+  const plan = sub
+    ? plans.get(sub.planId)
+    : terms?.planId
+      ? plans.get(terms.planId)
+      : typed && typed.amount != null
+        ? planFromCustom(typed)
+        : undefined;
 
   let storeCount = 1;
   let optionKeys: string[] = [];
@@ -226,7 +234,10 @@ function systemRow(
   const listInitialFee = plan
     ? priceGroupsTotal(storePriceGroups(plan.initialFee, tiers, "initialFee", storeCount))
     : null;
-  const customPrice = baseCustom || (listInitialFee != null && initialFee != null && initialFee !== listInitialFee);
+  const customPrice =
+    typed != null ||
+    baseCustom ||
+    (listInitialFee != null && initialFee != null && initialFee !== listInitialFee);
   // 初期費用の内訳: 契約書の内訳が請求額と合えばそれ、無ければ全店舗同じ金額で割り切れるとき
   const initialFeeGroups =
     initialFee == null

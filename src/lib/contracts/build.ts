@@ -1,7 +1,6 @@
 import type {
   Contract,
   ContractDeliveryMethod,
-  ContractFeeTable,
   ContractParty,
   ContractStatus,
   ContractTerms,
@@ -9,7 +8,7 @@ import type {
   Customer,
   Plan,
 } from "@/lib/domain/types";
-import { feeTablesFromSelection, termsFromSelection } from "@/lib/domain/pricing";
+import { termsFromSelection } from "@/lib/domain/pricing";
 
 /** 顧客レコードから乙(契約者)スナップショットを作る */
 export function partyFromCustomer(customer: Customer): ContractParty {
@@ -33,15 +32,6 @@ export function termsFromPlan(
   startDate: string | null,
 ): ContractTerms {
   return termsFromSelection({ plan, optionKeys, storeCount }, startDate);
-}
-
-/** プラン選択から契約書の個別料金表(別表)を生成する(申込・契約URLと同じ料金表) */
-export function feeTablesFromPlan(
-  plan: Plan,
-  optionKeys: string[],
-  storeCount: number,
-): ContractFeeTable[] {
-  return feeTablesFromSelection({ plan, optionKeys, storeCount });
 }
 
 /**
