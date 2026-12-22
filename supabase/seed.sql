@@ -36,6 +36,8 @@ select * from (values
   ('c0000000-0000-0000-0000-000000000007'::uuid,'特別期間限定','期間限定キャンペーン（年間）',5000,0.1,27,50000,'annual',
     '[{"key":"hpb","name":"HPB・ミニモ連携","monthly":2500},{"key":"line","name":"LINE連携","monthly":2500}]'::jsonb),
   ('c0000000-0000-0000-0000-000000000008'::uuid,'代理店版','代理店向け（年間）',15000,0.1,27,50000,'annual',
-    '[{"key":"hpb","name":"HPB・ミニモ連携","monthly":2500},{"key":"line","name":"LINE連携","monthly":2500}]'::jsonb)
+    '[{"key":"hpb","name":"HPB・ミニモ連携","monthly":2500},{"key":"line","name":"LINE連携","monthly":2500}]'::jsonb),
+  ('c0000000-0000-0000-0000-000000000009'::uuid,'スタンダード','スタンダードプラン（月額）',25000,0.1,27,200000,'monthly',
+    '[{"key":"hpb","name":"HPB・ミニモ連携","monthly":10000},{"key":"line","name":"LINE連携","monthly":10000}]'::jsonb)
 ) as v(id, name, description, amount, tax_rate, billing_day, initial_fee, term, options)
 where not exists (select 1 from plans);
