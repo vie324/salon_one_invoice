@@ -13,6 +13,7 @@ import { buttonClasses } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getServiceRepository } from "@/lib/data";
 import {
+  isIncludedOption,
   selectedOptions,
   storePriceGroups,
   subscriptionMonthlyOf,
@@ -380,7 +381,7 @@ export default async function CustomerDetailPage({
                     {selectedOptions(plan, subscription.optionKeys).map((o) => (
                       <div key={o.key} className="flex justify-between">
                         <span>＋{o.name}</span>
-                        <span className="tabular">{formatJPY(o.monthly)}</span>
+                        <span className="tabular">{isIncludedOption(o) ? "込み" : formatJPY(o.monthly)}</span>
                       </div>
                     ))}
                   </div>

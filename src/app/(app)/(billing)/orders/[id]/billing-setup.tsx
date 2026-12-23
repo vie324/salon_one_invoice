@@ -9,6 +9,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/input";
 import {
   billingDateInMonth,
+  isIncludedOption,
   priceGroupsTotal,
   prorateMonthly,
   storePriceGroups,
@@ -21,6 +22,7 @@ import {
   defaultFirstBillingMonth,
   describePriceGroups,
   flatPriceGroups,
+  initialOptionKeys,
   planDisplayName,
   planInitialFeeGroups,
 } from "@/lib/domain/pricing";
@@ -104,7 +106,7 @@ export function BillingSetupButton({
   // 毎月の請求
   const [subChoice, setSubChoice] = React.useState<SubChoice>("create");
   const [planId, setPlanId] = React.useState(ctx.plans[0]?.id ?? "");
-  const [optionKeys, setOptionKeys] = React.useState<string[]>([]);
+  const [optionKeys, setOptionKeys] = React.useState<string[]>(() => initialOptionKeys(ctx.plans[0]));
   const [storeCount, setStoreCount] = React.useState(1);
   const [priceOverride, setPriceOverride] = React.useState("");
   const [firstMonth, setFirstMonth] = React.useState("");
@@ -129,7 +131,7 @@ export function BillingSetupButton({
     setOutsideSent(true);
     setOutsidePaid(false);
     setSubChoice(showSubscription ? "create" : "keep");
-    setOptionKeys([]);
+    setOptionKeys(initialOptionKeys(firstPlan));
     setStoreCount(1);
     setPriceOverride("");
     setFirstMonth(defaultFirstBillingMonth(ctx.defaultStartDate, ctx.referred));
@@ -140,7 +142,7 @@ export function BillingSetupButton({
   const onPlanChange = (id: string) => {
     setPlanId(id);
     const p = ctx.plans.find((x) => x.id === id);
-    setOptionKeys((keys) => (p ? keys.filter((k) => p.options.some((o) => o.key === k)) : []));
+    setOptionKeys((keys) => initialOptionKeys(p, keys, plan));
   };
 
   const onSubStoresChange = (n: number) => {
@@ -496,7 +498,7 @@ export function BillingSetupButton({
                                 )
                               }
                             />
-                            {o.name}（{formatJPY(o.monthly)}/月）
+                            {o.name}（{isIncludedOption(o) ? "込み" : `${formatJPY(o.monthly)}/月`}）
                           </label>
                         ))}
                       </div>

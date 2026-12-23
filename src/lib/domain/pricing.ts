@@ -1,5 +1,7 @@
 import { addMonths, formatNumber, toISODate } from "@/lib/utils";
 import {
+  INCLUDED_IN_MONTHLY,
+  isIncludedOption,
   normalizeStoreCount,
   normalizeStoreTiers,
   priceGroupsTotal,
@@ -83,6 +85,23 @@ export function planDisplayName(plan: Pick<Plan, "name" | "term">): string {
 /** 有効なオプションキーだけに絞る(プランに無いキーは捨てる) */
 export function validOptionKeys(plan: Pick<Plan, "options">, keys: string[]): string[] {
   return plan.options.filter((o) => keys.includes(o.key)).map((o) => o.key);
+}
+
+/**
+ * プランを選んだときに、最初から選んでおくオプション。
+ * - そのプランの月額に含まれるもの(0円)は選んでおく(契約書の料金表に「含む」と載るように)
+ * - 前のプランで選んでいたものは引き継ぐ。前のプランの月額に含まれていただけのものは、
+ *   次のプランでは有料かもしれないので引き継がない
+ */
+export function initialOptionKeys(
+  next: Pick<Plan, "options"> | null | undefined,
+  keys: string[] = [],
+  prev?: Pick<Plan, "options"> | Pick<CustomPlan, "options"> | null,
+): string[] {
+  const wasIncluded = (prev?.options ?? []).filter(isIncludedOption).map((o) => o.key);
+  return (next?.options ?? [])
+    .filter((o) => isIncludedOption(o) || (keys.includes(o.key) && !wasIncluded.includes(o.key)))
+    .map((o) => o.key);
 }
 
 /** 個別価格の入力値を「未設定(null) / 0以上の整数」にそろえる */
@@ -398,14 +417,14 @@ function feeTablesFromPrices(p: ContractPrices): ContractFeeTable[] {
       ...priceRows("月額利用料", monthly.groups, "1店舗あたり", monthly.custom ? "個別価格" : undefined),
       ...monthly.options.map((o) => ({
         item: `オプション: ${o.name}`,
-        amount: `${formatNumber(o.monthly)}円（月額・1店舗あたり）`,
+        amount: isIncludedOption(o) ? INCLUDED_IN_MONTHLY : `${formatNumber(o.monthly)}円（月額・1店舗あたり）`,
       })),
     );
   } else if (monthly) {
     const scope = [stores, monthly.options.length > 0 ? "オプション込み" : ""].filter(Boolean).join("・");
     rows.push(
       { item: "月額利用料", amount: `${formatNumber(monthly.total)}円（${scope}）` },
-      ...monthly.options.map((o) => ({ item: `オプション: ${o.name}`, amount: "月額利用料に含む" })),
+      ...monthly.options.map((o) => ({ item: `オプション: ${o.name}`, amount: INCLUDED_IN_MONTHLY })),
     );
   }
   rows.push({ item: "契約店舗数", amount: `${storeCount}店舗` });

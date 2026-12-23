@@ -31,6 +31,7 @@ import type {
   StorePriceGroup,
 } from "@/lib/domain/types";
 import {
+  isIncludedOption,
   normalizeStoreCount,
   normalizeStoreTiers,
   priceGroupsTotal,
@@ -45,6 +46,7 @@ import {
   feeTablesFromTerms,
   flatPriceGroups,
   initialFeeCharge,
+  initialOptionKeys,
   normalizeOverride,
   planDisplayName,
   planFromCustom,
@@ -304,7 +306,7 @@ export function ContractForm({
     const next = allPlans.find((p) => p.id === planId);
     if (next) {
       if (custom) setTypedBefore(custom);
-      selectPlan(next, terms.optionKeys);
+      selectPlan(next, initialOptionKeys(next, terms.optionKeys, custom ?? selectedPlan));
       return;
     }
     setInitialOverride(null);
@@ -440,10 +442,15 @@ export function ContractForm({
       : planBaseGroups.length === 1
         ? `プランどおり（${formatJPY(planBaseGroups[0].unitPrice)}）`
         : "プランどおり（店舗数で割引）";
+  const planOptions = custom?.options ?? selectedPlan?.options ?? [];
   const baseHint =
     !totalOnly && terms.priceOverride == null && planBaseGroups && planBaseGroups.length > 1
       ? describePriceGroups(planBaseGroups)
-      : "オプションを含まない金額です";
+      : !planOptions.some(isIncludedOption)
+        ? "オプションを含まない金額です"
+        : planOptions.every(isIncludedOption)
+          ? "オプション込みの金額です"
+          : "有料のオプションを含まない金額です";
   const monthlyHint =
     terms.monthlyFee == null
       ? "基本料金とオプションから計算します"
@@ -580,13 +587,14 @@ export function ContractForm({
             <Select
               value={terms.planId ?? ""}
               onChange={(e) => onPlanChange(e.target.value)}
+              className="truncate"
             >
               <option value="">金額を入力して作成（プランなし）</option>
               {allPlans
                 .filter((p) => p.active || p.id === terms.planId)
                 .map((p) => (
                   <option key={p.id} value={p.id}>
-                    {planDisplayName(p)} {formatJPY(p.amount)}/月
+                    {planDisplayName(p)} 初期 {formatJPY(p.initialFee)} / 月 {formatJPY(p.amount)}
                   </option>
                 ))}
             </Select>
@@ -649,7 +657,7 @@ export function ContractForm({
                       checked={terms.optionKeys.includes(o.key)}
                       onChange={() => toggleOption(o.key)}
                     />
-                    {o.name}（{formatJPY(o.monthly)}/月）
+                    {o.name}（{isIncludedOption(o) ? "込み" : `${formatJPY(o.monthly)}/月`}）
                   </label>
                 ))}
               </div>

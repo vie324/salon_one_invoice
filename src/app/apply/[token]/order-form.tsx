@@ -18,7 +18,7 @@ import { ContractDocument } from "@/components/contracts/contract-document";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { REFERRAL_FREE_MONTHS } from "@/lib/domain/constants";
-import { priceGroupsTotal } from "@/lib/domain/calculations";
+import { isIncludedOption, priceGroupsTotal } from "@/lib/domain/calculations";
 import { computeOrderQuote, describePriceGroups, validOptionKeys } from "@/lib/domain/pricing";
 import type { Organization, Plan } from "@/lib/domain/types";
 import {
@@ -445,7 +445,7 @@ export function OrderForm({
                       <span className="font-medium">{o.name}</span>
                     </span>
                     <span className="tabular whitespace-nowrap text-muted-foreground">
-                      +{formatJPY(o.monthly)}/月
+                      {isIncludedOption(o) ? "込み" : `+${formatJPY(o.monthly)}/月`}
                     </span>
                   </label>
                 ))}
@@ -763,7 +763,9 @@ function PriceSummary({ quote }: { quote: ReturnType<typeof computeOrderQuote> }
           {quote.options.map((o) => (
             <tr key={o.key}>
               <td className="px-3 py-2.5 text-muted-foreground">＋ {o.name}</td>
-              <td className="tabular px-3 py-2.5 text-right">{formatJPY(o.monthly)}/店舗</td>
+              <td className="tabular px-3 py-2.5 text-right">
+                {isIncludedOption(o) ? "込み" : `${formatJPY(o.monthly)}/店舗`}
+              </td>
             </tr>
           ))}
           <tr className="bg-muted/40">

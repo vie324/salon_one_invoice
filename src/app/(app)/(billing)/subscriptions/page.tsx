@@ -6,7 +6,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
 import { getServiceRepository } from "@/lib/data";
-import { subscriptionMonthly, subscriptionMonthlyOf, withTax } from "@/lib/domain/calculations";
+import {
+  isIncludedOption,
+  subscriptionMonthly,
+  subscriptionMonthlyOf,
+  withTax,
+} from "@/lib/domain/calculations";
 import { describeStoreTiers } from "@/lib/domain/pricing";
 import type { Plan } from "@/lib/domain/types";
 import { formatJPY } from "@/lib/utils";
@@ -137,7 +142,7 @@ function PlanGrid({
                 {p.options.map((o) => (
                   <div key={o.key} className="flex justify-between text-muted-foreground">
                     <span>＋{o.name}</span>
-                    <span className="tabular">{formatJPY(o.monthly)}</span>
+                    <span className="tabular">{isIncludedOption(o) ? "込み" : formatJPY(o.monthly)}</span>
                   </div>
                 ))}
                 <div className="flex justify-between pt-1 font-medium text-foreground">
