@@ -37,6 +37,18 @@ export const STANDARD_SPECIAL_PLAN: Plan = {
   options: STANDARD_PLAN.options.map((o) => ({ ...o, monthly: 0 })),
 };
 
+/** スタンダード 優待（オプション込みで月額 10,000円・初期費用 50,000円） */
+export const STANDARD_DISCOUNT_PLAN: Plan = {
+  ...STANDARD_SPECIAL_PLAN,
+  id: "c0000000-0000-0000-0000-000000000011",
+  name: "スタンダード 優待",
+  description: "優待価格・オプション込みのスタンダードプラン（月額）",
+  amount: 10000,
+};
+
+/** 「スタンダード」のプランの一覧。増やすときは、ここと supabase/seed.sql の両方に足す */
+export const STANDARD_PLANS: Plan[] = [STANDARD_PLAN, STANDARD_SPECIAL_PLAN, STANDARD_DISCOUNT_PLAN];
+
 /**
  * 運用中の DB に、まだ無い「スタンダード」のプラン。
  * - 追加済み(名前や金額を変えた・選択肢から外したものを含む)なら足さない
@@ -46,7 +58,7 @@ export const STANDARD_SPECIAL_PLAN: Plan = {
  */
 export function missingStandardPlans(plans: Pick<Plan, "id" | "name" | "term" | "active">[]): Plan[] {
   if (plans.length === 0) return [];
-  return [STANDARD_PLAN, STANDARD_SPECIAL_PLAN].filter(
+  return STANDARD_PLANS.filter(
     (s) => !plans.some((p) => p.id === s.id || (p.active && p.term === s.term && p.name === s.name)),
   );
 }
