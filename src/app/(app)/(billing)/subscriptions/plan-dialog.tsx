@@ -245,6 +245,9 @@ export function PlanFormDialog({
                   </button>
                 </div>
               ))}
+              <p className="text-[11px] leading-relaxed text-muted-foreground">
+                0円にすると「込み」になります（契約書の料金表には「月額利用料に含む」と載ります）。
+              </p>
             </div>
           )}
         </div>

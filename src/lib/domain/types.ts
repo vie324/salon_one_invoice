@@ -43,7 +43,7 @@ export type PlanTerm = "monthly" | "annual";
 export interface PlanOption {
   key: string;
   name: string;
-  /** 月額(税込・JPY) */
+  /** 月額(税抜・1店舗あたり)。0 = 月額利用料に含む(「込み」と表示する) */
   monthly: number;
 }
 

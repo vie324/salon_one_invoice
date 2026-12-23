@@ -20,7 +20,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Select } from "@/components/ui/input";
 import { StatCard } from "@/components/ui/stat-card";
-import { priceGroupsTotal } from "@/lib/domain/calculations";
+import { isIncludedOption, priceGroupsTotal } from "@/lib/domain/calculations";
 import { formatFeeRate, marketingBreakEvenAdSpend, marketingStatusLabels } from "@/lib/domain/marketing";
 import { describePriceGroups, flatPriceGroups } from "@/lib/domain/pricing";
 import type { StorePriceGroup } from "@/lib/domain/types";
@@ -629,8 +629,8 @@ function SystemDetail({ row }: { row: SignupRow }) {
               <DetailLine
                 key={o.key}
                 label={o.name}
-                sub={breakdown(flatPriceGroups(o.monthly, stores))}
-                value={formatJPY(o.monthly * stores)}
+                sub={isIncludedOption(o) ? undefined : breakdown(flatPriceGroups(o.monthly, stores))}
+                value={isIncludedOption(o) ? "込み" : formatJPY(o.monthly * stores)}
               />
             ))}
             <DetailLine label="月額" value={formatJPY(row.monthly)} strong />

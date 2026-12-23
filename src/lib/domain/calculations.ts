@@ -88,6 +88,14 @@ export function selectedOptions(plan: Pick<Plan, "options">, optionKeys: string[
   return plan.options.filter((o) => optionKeys.includes(o.key));
 }
 
+/** 月額利用料に含まれるオプション(0円にしたもの)か。画面では金額の代わりに「込み」と出す。null(金額の入力前)は含まない */
+export function isIncludedOption(option: { monthly: number | null }): boolean {
+  return option.monthly === 0;
+}
+
+/** 月額利用料に含まれるオプションの、契約書の料金表・請求書の明細での書き方 */
+export const INCLUDED_IN_MONTHLY = "月額利用料に含む";
+
 /* ---------------------------------------------------------------------------
  * 店舗数による割引(ボリューム割引)
  * ------------------------------------------------------------------------- */
@@ -238,8 +246,10 @@ export function subscriptionItems(
           };
         });
   for (const opt of selectedOptions(plan, optionKeys)) {
+    const included = isIncludedOption(opt) ? INCLUDED_IN_MONTHLY : "";
+    const note = [included, qty > 1 ? `${qty}店舗` : ""].filter(Boolean).join("・");
     items.push({
-      description: `オプション: ${opt.name}${perStore ? `（${qty}店舗）` : ""}`,
+      description: `オプション: ${opt.name}${note ? `（${note}）` : ""}`,
       quantity: qty,
       unitPrice: opt.monthly,
       taxRate: plan.taxRate,

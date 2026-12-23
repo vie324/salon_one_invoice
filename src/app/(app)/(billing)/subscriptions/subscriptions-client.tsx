@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Label, Select } from "@/components/ui/input";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
-import { subscriptionMonthly } from "@/lib/domain/calculations";
+import { isIncludedOption, subscriptionMonthly } from "@/lib/domain/calculations";
 import { describeStoreTiers } from "@/lib/domain/pricing";
 import type { Customer, Plan, PlanOption, Subscription } from "@/lib/domain/types";
 import { formatDate, formatJPY, toISODate } from "@/lib/utils";
@@ -279,7 +279,9 @@ function EditSubscriptionButton({ row, pending }: { row: Row; pending: boolean }
                       />
                       {o.name}
                     </span>
-                    <span className="tabular text-muted-foreground">+{formatJPY(o.monthly)}</span>
+                    <span className="tabular text-muted-foreground">
+                      {isIncludedOption(o) ? "込み" : `+${formatJPY(o.monthly)}`}
+                    </span>
                   </label>
                 ))}
               </div>
@@ -394,7 +396,9 @@ function NewSubscriptionDialog({
                     />
                     {o.name}
                   </span>
-                  <span className="tabular text-muted-foreground">+{formatJPY(o.monthly)}</span>
+                  <span className="tabular text-muted-foreground">
+                    {isIncludedOption(o) ? "込み" : `+${formatJPY(o.monthly)}`}
+                  </span>
                 </label>
               ))}
             </div>

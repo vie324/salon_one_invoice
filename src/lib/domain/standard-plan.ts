@@ -26,13 +26,15 @@ export const STANDARD_PLAN: Plan = {
   storeTiers: [],
 };
 
-/** スタンダード 特別（月額 25,000円）。スタンダードの初期費用だけを 50,000円 にしたもの */
+/** スタンダード 特別（オプション込みで月額 25,000円・初期費用 50,000円） */
 export const STANDARD_SPECIAL_PLAN: Plan = {
   ...STANDARD_PLAN,
   id: "c0000000-0000-0000-0000-000000000010",
   name: "スタンダード 特別",
-  description: "初期費用特別価格のスタンダードプラン（月額）",
+  description: "初期費用特別価格・オプション込みのスタンダードプラン（月額）",
   initialFee: 50000,
+  // 0円 = 月額に含む(画面には「込み」、契約書には「月額利用料に含む」と出る)
+  options: STANDARD_PLAN.options.map((o) => ({ ...o, monthly: 0 })),
 };
 
 /**

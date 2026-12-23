@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/input";
 import { agencyRateLabel } from "@/lib/domain/agency";
+import { isIncludedOption } from "@/lib/domain/calculations";
 import {
   AGENCY_DEAL_TYPE_KEYS,
   AGENCY_DEAL_TYPES,
@@ -19,8 +20,8 @@ import {
   computeOrderQuote,
   describePriceGroups,
   describeStoreTiers,
+  initialOptionKeys,
   planDisplayName,
-  validOptionKeys,
 } from "@/lib/domain/pricing";
 import type { Agency, AgencyDealType, AgencyMember, Plan } from "@/lib/domain/types";
 import { cn, formatJPY } from "@/lib/utils";
@@ -77,11 +78,12 @@ export function IssueLinkDialog({
   const [pending, start] = React.useTransition();
 
   const initialAgency = agencies.find((a) => a.id === defaults?.agencyId) ?? null;
+  const initialPlanId = defaults?.planId ?? activePlans[0]?.id ?? "";
   const [form, setForm] = React.useState(() => ({
     name: defaults?.name ?? "",
     withContract: true,
-    planId: defaults?.planId ?? activePlans[0]?.id ?? "",
-    optionKeys: [] as string[],
+    planId: initialPlanId,
+    optionKeys: initialOptionKeys(activePlans.find((p) => p.id === initialPlanId)),
     storeMode: (mode === "agency" ? "customer" : "fixed") as "customer" | "fixed",
     storeCount: 1,
     useCustomPrice: false,
@@ -118,7 +120,7 @@ export function IssueLinkDialog({
 
   const onPlanChange = (planId: string) => {
     const p = activePlans.find((x) => x.id === planId);
-    set({ planId, optionKeys: p ? validOptionKeys(p, form.optionKeys) : [] });
+    set({ planId, optionKeys: initialOptionKeys(p, form.optionKeys, plan) });
   };
 
   const onAgencyChange = (agencyId: string) => {
@@ -310,7 +312,7 @@ export function IssueLinkDialog({
                               })
                             }
                           />
-                          {o.name}（{formatJPY(o.monthly)}/月）
+                          {o.name}（{isIncludedOption(o) ? "込み" : `${formatJPY(o.monthly)}/月`}）
                         </label>
                       ))}
                     </div>
