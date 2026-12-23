@@ -580,13 +580,14 @@ export function ContractForm({
             <Select
               value={terms.planId ?? ""}
               onChange={(e) => onPlanChange(e.target.value)}
+              className="truncate"
             >
               <option value="">金額を入力して作成（プランなし）</option>
               {allPlans
                 .filter((p) => p.active || p.id === terms.planId)
                 .map((p) => (
                   <option key={p.id} value={p.id}>
-                    {planDisplayName(p)} {formatJPY(p.amount)}/月
+                    {planDisplayName(p)} 初期 {formatJPY(p.initialFee)} / 月 {formatJPY(p.amount)}
                   </option>
                 ))}
             </Select>

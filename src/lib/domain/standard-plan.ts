@@ -1,11 +1,13 @@
 import type { Plan } from "./types";
 
-/**
- * 料金プラン「スタンダード（月額 25,000円）」。初期費用・オプションは「定価（月額）」と同じ。
+/*
+ * 「スタンダード」の料金プラン。
  *
- * 新しい DB には supabase/seed.sql が、運用中の DB には SupabaseRepository.listPlans が1件だけ追加する。
+ * 新しい DB には supabase/seed.sql が、運用中の DB には SupabaseRepository.listPlans が1件ずつ追加する。
  * 追加したあとの金額は「定期請求」の画面で変える(ここを書き換えても、追加済みのプランは変わらない)。
  */
+
+/** スタンダード（月額 25,000円）。初期費用・オプションは「定価（月額）」と同じ */
 export const STANDARD_PLAN: Plan = {
   id: "c0000000-0000-0000-0000-000000000009",
   name: "スタンダード",
@@ -24,20 +26,25 @@ export const STANDARD_PLAN: Plan = {
   storeTiers: [],
 };
 
+/** スタンダード 特別（月額 25,000円）。スタンダードの初期費用だけを 50,000円 にしたもの */
+export const STANDARD_SPECIAL_PLAN: Plan = {
+  ...STANDARD_PLAN,
+  id: "c0000000-0000-0000-0000-000000000010",
+  name: "スタンダード 特別",
+  description: "初期費用特別価格のスタンダードプラン（月額）",
+  initialFee: 50000,
+};
+
 /**
- * 運用中の DB に「スタンダード」を足す必要があるか。
+ * 運用中の DB に、まだ無い「スタンダード」のプラン。
  * - 追加済み(名前や金額を変えた・選択肢から外したものを含む)なら足さない
  * - 同じ名前のプランを画面で作ってあれば足さない
  * - プランが1件も無い DB は seed.sql がまとめて入れるので足さない
- *   (先に1件だけ入ると、seed.sql が「投入済み」とみなして残りのプランを入れなくなる)
+ *   (先に入ると、seed.sql が「投入済み」とみなして残りのプランを入れなくなる)
  */
-export function needsStandardPlan(plans: Pick<Plan, "id" | "name" | "term" | "active">[]): boolean {
-  return (
-    plans.length > 0 &&
-    !plans.some(
-      (p) =>
-        p.id === STANDARD_PLAN.id ||
-        (p.active && p.term === STANDARD_PLAN.term && p.name === STANDARD_PLAN.name),
-    )
+export function missingStandardPlans(plans: Pick<Plan, "id" | "name" | "term" | "active">[]): Plan[] {
+  if (plans.length === 0) return [];
+  return [STANDARD_PLAN, STANDARD_SPECIAL_PLAN].filter(
+    (s) => !plans.some((p) => p.id === s.id || (p.active && p.term === s.term && p.name === s.name)),
   );
 }

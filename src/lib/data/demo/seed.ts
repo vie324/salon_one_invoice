@@ -1,4 +1,4 @@
-import { STANDARD_PLAN } from "@/lib/domain/standard-plan";
+import { STANDARD_PLAN, STANDARD_SPECIAL_PLAN } from "@/lib/domain/standard-plan";
 import type {
   Activity,
   Agency,
@@ -228,6 +228,7 @@ export function buildSeed(): DataStore {
     // 月額プラン
     P("plan_teika_m", "定価", "monthly", 200000, 30000, [HPB(10000), LINE(10000)], "標準プラン（月額）"),
     { ...STANDARD_PLAN },
+    { ...STANDARD_SPECIAL_PLAN },
     P("plan_pack_m", "まとめパック", "monthly", 200000, 30000, [HPB(7500), LINE(7500)], "オプションまとめ割（月額）"),
     P("plan_special_m", "特別期間限定", "monthly", 50000, 5000, [HPB(5000), LINE(5000)], "期間限定キャンペーン（月額）"),
     P("plan_agency_m", "代理店版 特別", "monthly", 100000, 20000, [HPB(5000), LINE(5000)], "代理店向け特別（月額）"),
